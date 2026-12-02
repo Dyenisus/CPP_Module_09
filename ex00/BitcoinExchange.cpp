@@ -63,16 +63,29 @@ bool BitcoinExchange::isValidDate(const std::string &date)
 	return day <= daysInMonth[month - 1];
 }
 
-// Whole string must be a number: strtod's end pointer must reach the end.
+// Plain decimals only: optional sign, digits, at most one '.', at least one
+// digit. strtod alone would also take hex (0x10), exponents (1e2), inf and nan.
 bool BitcoinExchange::parseNumber(const std::string &str, double &out)
 {
-	char	*end;
+	std::string::size_type	i = 0;
+	bool					digit = false;
+	bool					dot = false;
 
-	if (str.empty())
+	if (i < str.size() && (str[i] == '+' || str[i] == '-'))
+		++i;
+	for (; i < str.size(); ++i)
+	{
+		if (std::isdigit(static_cast<unsigned char>(str[i])))
+			digit = true;
+		else if (str[i] == '.' && !dot)
+			dot = true;
+		else
+			return false;
+	}
+	if (!digit)
 		return false;
-	out = std::strtod(str.c_str(), &end);
-	// NaN is the only value not equal to itself; it would slip past the range checks.
-	return *end == '\0' && out == out;
+	out = std::strtod(str.c_str(), NULL);
+	return true;
 }
 
 bool BitcoinExchange::loadDatabase(const std::string &path)
@@ -133,8 +146,11 @@ void BitcoinExchange::processLine(const std::string &line) const
 	--it;
 	// Default precision is 6 significant digits, which turns 47115930 into
 	// 4.71159e+07; 10 digits covers max value (1000) * any realistic rate.
+	double	result = value * it->second;
+	if (result == 0.0)
+		result = 0.0;	// -0 == 0 is true, so this turns -0 into +0 for printing
 	std::cout << date << " => " << valueStr << " = "
-		<< std::setprecision(10) << value * it->second << std::endl;
+		<< std::setprecision(10) << result << std::endl;
 }
 
 // A directory "opens" fine on Linux but the first read fails without
@@ -149,7 +165,11 @@ bool BitcoinExchange::processInput(const std::string &path) const
 		std::cout << "Error: could not open file." << std::endl;
 		return false;
 	}
-	if (std::getline(file, line) && trim(line) != "date | value")
+	// Blank lines are skipped everywhere; the header is skipped only as the
+	// first non-blank line.
+	while (std::getline(file, line) && trim(line).empty())
+		;
+	if (!trim(line).empty() && trim(line) != "date | value")
 		processLine(line);
 	while (std::getline(file, line))
 	{
