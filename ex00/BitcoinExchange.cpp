@@ -1,0 +1,140 @@
+#include "BitcoinExchange.hpp"
+#include <cctype>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+
+BitcoinExchange::BitcoinExchange() {}
+
+BitcoinExchange::BitcoinExchange(const BitcoinExchange &other) : _rates(other._rates) {}
+
+BitcoinExchange &BitcoinExchange::operator=(const BitcoinExchange &other)
+{
+	if (this != &other)
+		_rates = other._rates;
+	return *this;
+}
+
+BitcoinExchange::~BitcoinExchange() {}
+
+std::string BitcoinExchange::trim(const std::string &str)
+{
+	std::string::size_type	start = str.find_first_not_of(" \t\r");
+	std::string::size_type	end = str.find_last_not_of(" \t\r");
+
+	if (start == std::string::npos)
+		return "";
+	return str.substr(start, end - start + 1);
+}
+
+// Strict YYYY-MM-DD with real calendar checks (month length, leap years).
+bool BitcoinExchange::isValidDate(const std::string &date)
+{
+	if (date.size() != 10 || date[4] != '-' || date[7] != '-')
+		return false;
+	for (std::string::size_type i = 0; i < date.size(); ++i)
+	{
+		if (i != 4 && i != 7 && !std::isdigit(static_cast<unsigned char>(date[i])))
+			return false;
+	}
+	int	year = std::atoi(date.substr(0, 4).c_str());
+	int	month = std::atoi(date.substr(5, 2).c_str());
+	int	day = std::atoi(date.substr(8, 2).c_str());
+	int	daysInMonth[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+	if (month < 1 || month > 12 || day < 1)
+		return false;
+	bool	leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+	if (month == 2 && leap)
+		return day <= 29;
+	return day <= daysInMonth[month - 1];
+}
+
+// Whole string must be a number: strtod's end pointer must reach the end.
+bool BitcoinExchange::parseNumber(const std::string &str, double &out)
+{
+	char	*end;
+
+	if (str.empty())
+		return false;
+	out = std::strtod(str.c_str(), &end);
+	return *end == '\0';
+}
+
+bool BitcoinExchange::loadDatabase(const std::string &path)
+{
+	std::ifstream	file(path.c_str());
+	std::string		line;
+	double			rate;
+
+	if (!file.is_open())
+		return false;
+	std::getline(file, line);
+	while (std::getline(file, line))
+	{
+		std::string::size_type	comma = line.find(',');
+		if (comma == std::string::npos)
+			continue;
+		std::string	date = trim(line.substr(0, comma));
+		if (isValidDate(date) && parseNumber(trim(line.substr(comma + 1)), rate))
+			_rates[date] = rate;
+	}
+	return !_rates.empty();
+}
+
+void BitcoinExchange::processLine(const std::string &line) const
+{
+	std::string::size_type	sep = line.find(" | ");
+	double					value;
+
+	if (sep == std::string::npos)
+	{
+		std::cerr << "Error: bad input => " << line << std::endl;
+		return;
+	}
+	std::string	date = trim(line.substr(0, sep));
+	std::string	valueStr = trim(line.substr(sep + 3));
+	if (!isValidDate(date) || !parseNumber(valueStr, value))
+	{
+		std::cerr << "Error: bad input => " << line << std::endl;
+		return;
+	}
+	if (value < 0)
+	{
+		std::cerr << "Error: not a positive number." << std::endl;
+		return;
+	}
+	if (value > 1000)
+	{
+		std::cerr << "Error: too large a number." << std::endl;
+		return;
+	}
+	// upper_bound = first date strictly after; step back one = closest lower-or-equal date.
+	std::map<std::string, double>::const_iterator	it = _rates.upper_bound(date);
+	if (it == _rates.begin())
+	{
+		std::cerr << "Error: no data before => " << date << std::endl;
+		return;
+	}
+	--it;
+	std::cout << date << " => " << valueStr << " = " << value * it->second << std::endl;
+}
+
+void BitcoinExchange::processInput(const std::string &path) const
+{
+	std::ifstream	file(path.c_str());
+	std::string		line;
+
+	if (!file.is_open())
+	{
+		std::cerr << "Error: could not open file." << std::endl;
+		return;
+	}
+	if (std::getline(file, line) && trim(line) != "date | value")
+		processLine(line);
+	while (std::getline(file, line))
+	{
+		if (!trim(line).empty())
+			processLine(line);
+	}
+}
