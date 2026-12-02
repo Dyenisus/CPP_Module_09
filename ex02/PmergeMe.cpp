@@ -29,7 +29,9 @@
 **   3. Main chain = small partner of the smallest large, then all larges.
 **   4. Insert the remaining smalls in Jacobsthal order (3,2, 5,4, 11..6, ...),
 **      each by binary search bounded by its own large's position.
-**   5. Insert the odd leftover element (if any) over the whole chain.
+**   5. An odd leftover element is b(m+1): it has no large, so it joins the
+**      Jacobsthal batch containing index m+1 and is searched over the whole
+**      chain at that moment (inserting it last would exceed Knuth's F(n)).
 ** The two implementations are deliberately separate (subject advice).
 */
 
@@ -76,13 +78,19 @@ static void fordJohnsonVector(const std::vector<unsigned int> &vals,
 	chain.insert(chain.end(), larges.begin(), larges.end());
 
 	size_t	m = larges.size();
+	size_t	total = m + (n % 2);
 	size_t	prev = 1;
 	size_t	cur = 3;
-	while (prev < m)
+	while (prev < total)
 	{
-		size_t	hi = std::min(cur, m);
+		size_t	hi = std::min(cur, total);
 		for (size_t j = hi; j > prev; --j)
 		{
+			if (j > m)
+			{
+				insertVector(vals, chain, idx[n - 1], chain.size());
+				continue;
+			}
 			size_t	large = larges[j - 1];
 			size_t	bound = std::find(chain.begin(), chain.end(), large) - chain.begin();
 			insertVector(vals, chain, smallOf[large], bound);
@@ -91,8 +99,6 @@ static void fordJohnsonVector(const std::vector<unsigned int> &vals,
 		prev = cur;
 		cur = next;
 	}
-	if (n % 2)
-		insertVector(vals, chain, idx[n - 1], chain.size());
 	idx.swap(chain);
 }
 
@@ -139,13 +145,19 @@ static void fordJohnsonDeque(const std::deque<unsigned int> &vals,
 	chain.insert(chain.end(), larges.begin(), larges.end());
 
 	size_t	m = larges.size();
+	size_t	total = m + (n % 2);
 	size_t	prev = 1;
 	size_t	cur = 3;
-	while (prev < m)
+	while (prev < total)
 	{
-		size_t	hi = std::min(cur, m);
+		size_t	hi = std::min(cur, total);
 		for (size_t j = hi; j > prev; --j)
 		{
+			if (j > m)
+			{
+				insertDeque(vals, chain, idx[n - 1], chain.size());
+				continue;
+			}
 			size_t	large = larges[j - 1];
 			size_t	bound = std::find(chain.begin(), chain.end(), large) - chain.begin();
 			insertDeque(vals, chain, smallOf[large], bound);
@@ -154,8 +166,6 @@ static void fordJohnsonDeque(const std::deque<unsigned int> &vals,
 		prev = cur;
 		cur = next;
 	}
-	if (n % 2)
-		insertDeque(vals, chain, idx[n - 1], chain.size());
 	idx.swap(chain);
 }
 
@@ -179,7 +189,8 @@ PmergeMe &PmergeMe::operator=(const PmergeMe &other)
 
 PmergeMe::~PmergeMe() {}
 
-// Accepts one number per argument or several separated by spaces.
+// Accepts one number per argument or several separated by spaces;
+// an empty or whitespace-only argument is an error.
 // Only digits are allowed (no sign); 0 and values above INT_MAX are rejected.
 void PmergeMe::parse(int argc, char **argv)
 {
@@ -187,9 +198,11 @@ void PmergeMe::parse(int argc, char **argv)
 	{
 		std::istringstream	iss(argv[i]);
 		std::string			token;
+		bool				gotToken = false;
 
 		while (iss >> token)
 		{
+			gotToken = true;
 			if (token.find_first_not_of("0123456789") != std::string::npos
 				|| token.size() > 10)
 				throw std::runtime_error("Error");
@@ -198,6 +211,8 @@ void PmergeMe::parse(int argc, char **argv)
 				throw std::runtime_error("Error");
 			_input.push_back(static_cast<unsigned int>(value));
 		}
+		if (!gotToken)
+			throw std::runtime_error("Error");
 	}
 	if (_input.empty())
 		throw std::runtime_error("Error");
