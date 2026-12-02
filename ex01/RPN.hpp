@@ -33,7 +33,8 @@ class RPN
 		// std::deque, which is kept free for ex02.
 		std::stack<long, std::list<long> >	_stack;
 
-		void	applyOperator(char op);
+		void		applyOperator(char op);
+		static bool	wouldOverflow(char op, long left, long right);
 };
 
 #endif
