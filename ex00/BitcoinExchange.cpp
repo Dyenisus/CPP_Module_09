@@ -70,7 +70,8 @@ bool BitcoinExchange::parseNumber(const std::string &str, double &out)
 	if (str.empty())
 		return false;
 	out = std::strtod(str.c_str(), &end);
-	return *end == '\0';
+	// NaN is the only value not equal to itself; it would slip past the range checks.
+	return *end == '\0' && out == out;
 }
 
 bool BitcoinExchange::loadDatabase(const std::string &path)
