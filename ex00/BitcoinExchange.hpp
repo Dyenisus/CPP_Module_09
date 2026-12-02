@@ -25,7 +25,7 @@ class BitcoinExchange
 		~BitcoinExchange();
 
 		bool	loadDatabase(const std::string &path);
-		void	processInput(const std::string &path) const;
+		bool	processInput(const std::string &path) const;
 
 	private:
 		std::map<std::string, double>	_rates;

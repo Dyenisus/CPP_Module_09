@@ -19,14 +19,15 @@ int main(int argc, char **argv)
 
 	if (argc != 2)
 	{
-		std::cerr << "Error: could not open file." << std::endl;
+		std::cout << "Error: could not open file." << std::endl;
 		return 1;
 	}
 	if (!btc.loadDatabase("data.csv"))
 	{
-		std::cerr << "Error: could not load database." << std::endl;
+		std::cout << "Error: could not load database." << std::endl;
 		return 1;
 	}
-	btc.processInput(argv[1]);
+	if (!btc.processInput(argv[1]))
+		return 1;
 	return 0;
 }

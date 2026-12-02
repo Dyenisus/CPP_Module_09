@@ -101,46 +101,48 @@ void BitcoinExchange::processLine(const std::string &line) const
 
 	if (sep == std::string::npos)
 	{
-		std::cerr << "Error: bad input => " << line << std::endl;
+		std::cout << "Error: bad input => " << line << std::endl;
 		return;
 	}
 	std::string	date = trim(line.substr(0, sep));
 	std::string	valueStr = trim(line.substr(sep + 3));
 	if (!isValidDate(date) || !parseNumber(valueStr, value))
 	{
-		std::cerr << "Error: bad input => " << line << std::endl;
+		std::cout << "Error: bad input => " << line << std::endl;
 		return;
 	}
 	if (value < 0)
 	{
-		std::cerr << "Error: not a positive number." << std::endl;
+		std::cout << "Error: not a positive number." << std::endl;
 		return;
 	}
 	if (value > 1000)
 	{
-		std::cerr << "Error: too large a number." << std::endl;
+		std::cout << "Error: too large a number." << std::endl;
 		return;
 	}
 	// upper_bound = first date strictly after; step back one = closest lower-or-equal date.
 	std::map<std::string, double>::const_iterator	it = _rates.upper_bound(date);
 	if (it == _rates.begin())
 	{
-		std::cerr << "Error: no data before => " << date << std::endl;
+		std::cout << "Error: no data before => " << date << std::endl;
 		return;
 	}
 	--it;
 	std::cout << date << " => " << valueStr << " = " << value * it->second << std::endl;
 }
 
-void BitcoinExchange::processInput(const std::string &path) const
+// A directory "opens" fine on Linux but the first read fails without
+// reaching EOF (EISDIR), so peek() catches it; an empty file reaches EOF.
+bool BitcoinExchange::processInput(const std::string &path) const
 {
 	std::ifstream	file(path.c_str());
 	std::string		line;
 
-	if (!file.is_open())
+	if (!file.is_open() || (file.peek() == std::char_traits<char>::eof() && !file.eof()))
 	{
-		std::cerr << "Error: could not open file." << std::endl;
-		return;
+		std::cout << "Error: could not open file." << std::endl;
+		return false;
 	}
 	if (std::getline(file, line) && trim(line) != "date | value")
 		processLine(line);
@@ -149,4 +151,5 @@ void BitcoinExchange::processInput(const std::string &path) const
 		if (!trim(line).empty())
 			processLine(line);
 	}
+	return true;
 }
