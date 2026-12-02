@@ -14,6 +14,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 
 BitcoinExchange::BitcoinExchange() {}
@@ -130,7 +131,10 @@ void BitcoinExchange::processLine(const std::string &line) const
 		return;
 	}
 	--it;
-	std::cout << date << " => " << valueStr << " = " << value * it->second << std::endl;
+	// Default precision is 6 significant digits, which turns 47115930 into
+	// 4.71159e+07; 10 digits covers max value (1000) * any realistic rate.
+	std::cout << date << " => " << valueStr << " = "
+		<< std::setprecision(10) << value * it->second << std::endl;
 }
 
 // A directory "opens" fine on Linux but the first read fails without
